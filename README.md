@@ -10,7 +10,7 @@ Open https://jugnut.github.io/degoogling/, click or press any key, then:
 
 | Key / action | Does |
 |---|---|
-| `Right`, `Space`, `PageDown`, `Enter`, click | Beat still animating: jump to its final frame. Holding: start the next beat |
+| `Right`, `Space`, `PageDown`, `Enter`, click | Next beat. If the current one is still animating it finishes at 6× speed first; press again to cut straight on |
 | `Left`, `PageUp`, `Backspace`, right click | Back one beat, shown at its final frame |
 | `Up` | Replay the current beat |
 | `1` to `6` | Start of that scene |
