@@ -12,7 +12,9 @@
 
   /* the same system as the video: 1920x1080 grid, 96 px margins, 2 px hairlines */
   :root {
-    --bg: #111111; --ink: #E8E6E1; --rule: #3B3B3B; --muted: #6E6C68; --g: #E8590C; --alt: #8FBF7F;
+    --bg: #111111; --ink: #E8E6E1; --rule: #3B3B3B; --muted: #6E6C68; --g: #E8590C; --c: #4285F4;
+    /* Google's letter colours, one per scene: G o o g l e */
+    --s1: #4285F4; --s2: #EA4335; --s3: #FBBC05; --s4: #4285F4; --s5: #34A853; --s6: #EA4335; --alt: #8FBF7F;
     --u: min(100vw / 1920, 100vh / 1080);
     --m: max(20px, calc(var(--u) * 96));
     --line: 2px;
@@ -22,7 +24,7 @@
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: var(--ink);
-               font: 400 var(--small)/1.5 var(--mono); -webkit-user-select: none; user-select: none;
+               font: 400 var(--small)/1.5 var(--sans); -webkit-user-select: none; user-select: none;
                -webkit-tap-highlight-color: transparent; }
   body.idle { cursor: none; }
   button { all: unset; cursor: pointer; }
@@ -47,24 +49,27 @@
 
   /* ---------- control strip ---------- */
   #bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--bg);
-         padding: 0 var(--m) calc(14px + env(safe-area-inset-bottom)); transform: translateY(101%); }
+         padding: 18px var(--m) calc(14px + env(safe-area-inset-bottom)); transform: translateY(101%);
+         font: 400 15px/1 var(--sans); font-variant-numeric: tabular-nums; }
   body.show-bar #bar, #bar:hover { transform: none; }
-  #segs { display: flex; gap: 3px; height: 18px; align-items: flex-start; cursor: pointer; }
+  #segs { display: flex; gap: 3px; height: 16px; align-items: flex-start; cursor: pointer; }
   #segs i { flex: 1; height: 100%; position: relative; }
   #segs i::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: var(--line); background: var(--rule); }
-  #segs i.past::before { background: var(--muted); }
-  #segs i.now::before { background: var(--g); }
-  #segs i:hover::before { background: var(--ink); height: 4px; }
+  #segs i.past::before { background: var(--c); opacity: 0.45; }
+  #segs i.now::before { background: var(--c); }
+  #segs i:hover::before { background: var(--ink); }
   #segs i.gap { margin-left: 12px; }
-  #segs i span { display: none; position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
-                 background: var(--bg); padding: 4px 10px; border-left: var(--line) solid var(--g); white-space: nowrap; }
+  #segs i span { display: none; position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%);
+                 background: var(--bg); padding: 6px 10px; white-space: nowrap; color: var(--ink); }
   #segs i:hover span { display: block; }
-  #row { display: flex; align-items: baseline; gap: 28px; }
-  #where b { color: var(--g); font-weight: 600; margin-right: 12px; }
-  #where { white-space: nowrap; }
+  #row { display: flex; align-items: center; gap: 4px; height: 36px; }
+  #where { white-space: nowrap; color: var(--muted); }
+  #where b { color: var(--c); font-weight: 600; margin-right: 10px; }
   #row .fill { flex: 1; }
-  #row button { color: var(--muted); padding: 6px 0; white-space: nowrap; }
+  #row button { width: 36px; height: 36px; display: grid; place-items: center; color: var(--muted); }
   #row button:hover { color: var(--ink); }
+  #row svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6;
+             stroke-linecap: round; stroke-linejoin: round; }
   body.no-fs #b-full { display: none; }
 
   /* ---------- help ---------- */
@@ -83,12 +88,11 @@
   #notes { position: absolute; left: 0; right: 0; top: 0; z-index: 11; display: none; background: var(--bg);
            padding: 12px var(--m); border-bottom: var(--line) solid var(--rule); white-space: pre-wrap; }
   #notes.on { display: block; }
-  #notes b { color: var(--g); font-weight: 600; }
+  #notes b { color: var(--c); font-weight: 600; }
   #notes button { color: var(--alt); margin-left: 16px; }
 
   @media (max-width: 700px) {
-    #row { gap: 18px; flex-wrap: wrap; }
-    #row .fill { display: none; }
+    #row button { width: 44px; height: 44px; }
     #segs { gap: 2px; height: 24px; }
     #segs i.gap { margin-left: 6px; }
     #start .foot { flex-direction: column; align-items: flex-start; }
@@ -114,11 +118,11 @@
   <div id="row">
     <span id="where"></span>
     <span class="fill"></span>
-    <button id="b-prev" tabindex="-1">← mbrapa</button>
-    <button id="b-next" tabindex="-1">përpara →</button>
-    <button id="b-replay" tabindex="-1">përsërit</button>
-    <button id="b-full" tabindex="-1">ekran i plotë</button>
-    <button id="b-help" tabindex="-1">?</button>
+    <button id="b-prev" tabindex="-1" title="Mbrapa (←)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg></button>
+    <button id="b-next" tabindex="-1" title="Përpara (→)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg></button>
+    <button id="b-replay" tabindex="-1" title="Përsërit (↑)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10a5.5 5.5 0 1 0 1.6-3.9"/><path d="M4.5 3.5v3.2h3.2"/></svg></button>
+    <button id="b-full" tabindex="-1" title="Ekran i plotë (F)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5v-4h4M12.5 3.5h4v4M16.5 12.5v4h-4M7.5 16.5h-4v-4"/></svg></button>
+    <button id="b-help" tabindex="-1" title="Kontrollet (?)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.6 7.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6"/><path d="M10 14.6v.1"/></svg></button>
   </div>
 </div>
 
@@ -149,27 +153,38 @@
   // ---------- clip sources: whole clips in memory once fetched, so playback never stalls ----------
   const blobs = new Array(BEATS.length).fill(null);
   const srcOf = i => blobs[i] || CLIP_DIR + BEATS[i].file;
+  const PARALLEL = 4;            // clips fetched at once
+  let wanted = 0;                // index the presenter is at; loading follows it
+  async function fetchClip(i) {
+    const r = await fetch(CLIP_DIR + BEATS[i].file);
+    if (!r.ok) throw new Error(String(r.status));
+    blobs[i] = URL.createObjectURL(await r.blob());
+  }
   async function preloadAll() {
-    let done = 0;
     const fill = $("load").firstElementChild, label = $("loadtxt");
+    const pending = new Set(BEATS.map((_, i) => i));
     const tick = () => {
+      const done = BEATS.length - pending.size;
       fill.style.width = (100 * done / BEATS.length) + "%";
-      label.textContent = done < BEATS.length ? `duke ngarkuar ${done} / ${BEATS.length}` : "gati";
+      label.textContent = pending.size ? `${done} / ${BEATS.length}` : "";
+    };
+    const next = () => {                              // nearest unloaded clip at or after the presenter
+      for (let k = 0; k < BEATS.length; k++) {
+        const i = (wanted + k) % BEATS.length;
+        if (pending.has(i)) { pending.delete(i); return i; }
+      }
+      return -1;
+    };
+    let failed = false;
+    const worker = async () => {
+      for (let i = next(); i >= 0 && !failed; i = next()) {
+        try { await fetchClip(i); } catch (e) { failed = true; }
+        tick();
+      }
     };
     tick();
-    for (let i = 0; i < BEATS.length; i++) {
-      try {
-        const r = await fetch(CLIP_DIR + BEATS[i].file);
-        if (!r.ok) throw new Error(String(r.status));
-        blobs[i] = URL.createObjectURL(await r.blob());
-      } catch (e) {
-        label.textContent = "";          // opened from disk: clips load directly, which is fine locally
-        $("load").style.display = "none";
-        return;
-      }
-      done++;
-      tick();
-    }
+    await Promise.all(Array.from({ length: PARALLEL }, worker));
+    if (failed) { $("load").style.display = "none"; label.textContent = ""; }   // file:// : clips load directly
   }
 
   // ---------- low-level video helpers ----------
@@ -225,6 +240,7 @@
       front.pause();
       [front, back] = [v, front];
       idx = i;
+      wanted = i + 1;
       enteredAt = performance.now();
       try { history.replaceState(null, "", "#" + BEATS[i].id); } catch (e) { /* file:// */ }
       drawStrip();
@@ -282,6 +298,7 @@
   BEATS.forEach((b, i) => {
     const s = document.createElement("i");
     if (i > 0 && BEATS[i - 1].scene !== b.scene) s.classList.add("gap");
+    s.style.setProperty("--c", `var(--s${b.scene})`);
     s.append(Object.assign(document.createElement("span"), { textContent: b.id }));
     s.addEventListener("click", e => { e.stopPropagation(); show(i, { fromEnd: e.shiftKey }); });
     segs.append(s);
@@ -291,6 +308,7 @@
       s.classList.toggle("past", i < idx);
       s.classList.toggle("now", i === idx);
     });
+    body.style.setProperty("--c", `var(--s${BEATS[idx].scene})`);
     const w = $("where");
     w.textContent = "";
     w.append(Object.assign(document.createElement("b"), { textContent: BEATS[idx].id }),
