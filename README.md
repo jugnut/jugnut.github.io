@@ -6,7 +6,7 @@ On-screen text is in Albanian.
 
 ## Present
 
-Open https://jugnut.github.io/degoogling/, click or press any key, then:
+Open https://jugnut.github.io/, click or press any key, then:
 
 | Key / action | Does |
 |---|---|
