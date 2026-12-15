@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Degoogling</title>
+<style>
+  :root { --bg: #111111; --ink: #E8E6E1; --rule: #3B3B3B; --g: #E8590C; --alt: #8FBF7F; --muted: #6E6C68;
+          --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace; --sans: "IBM Plex Sans", system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: var(--ink);
+               font: 15px/1.5 var(--mono); -webkit-user-select: none; user-select: none; }
+  body.idle { cursor: none; }
+  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+          background: #000; visibility: hidden; }
+  video.on { visibility: visible; }
+  #black { position: absolute; inset: 0; background: #000; display: none; z-index: 5; }
+  body.blackout #black { display: block; }
+
+  /* start screen */
+  #start { position: absolute; inset: 0; background: var(--bg); z-index: 20; cursor: pointer;
+           display: flex; flex-direction: column; justify-content: flex-end; padding: 96px; box-sizing: border-box; }
+  #start h1 { font: 600 clamp(48px, 8vw, 120px)/1 var(--sans); margin: 0 0 24px; }
+  #start .go { font: 20px var(--mono); margin-bottom: 40px; }
+  #start .go b { color: var(--g); font-weight: 600; }
+  .keys { display: grid; grid-template-columns: max-content 1fr; gap: 6px 28px; font-size: 14px; color: var(--muted); }
+  .keys kbd { font: inherit; color: var(--ink); }
+
+  /* control bar */
+  #bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--bg);
+         border-top: 2px solid var(--rule); padding: 10px 16px 12px; display: flex; flex-direction: column; gap: 10px;
+         transform: translateY(100%); transition: transform .18s linear; }
+  body.show-bar #bar, #bar:hover { transform: none; }
+  #segs { display: flex; gap: 2px; height: 14px; cursor: pointer; }
+  #segs i { flex: 1; background: var(--rule); position: relative; }
+  #segs i.done { background: var(--muted); }
+  #segs i.cur { background: var(--g); }
+  #segs i.scene-start { margin-left: 8px; }
+  #segs i:hover { background: var(--ink); }
+  #segs i span { display: none; position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+                 background: var(--bg); border: 2px solid var(--rule); padding: 2px 8px; white-space: nowrap; font-size: 13px; }
+  #segs i:hover span { display: block; }
+  #row { display: flex; align-items: center; gap: 8px; }
+  #row button { font: inherit; color: var(--ink); background: none; border: 2px solid var(--rule);
+                padding: 4px 12px; cursor: pointer; min-width: 44px; }
+  #row button:hover { border-color: var(--ink); }
+  #row .spacer { flex: 1; }
+  #label { color: var(--muted); margin-left: 8px; white-space: nowrap; }
+  #label b { color: var(--g); font-weight: 600; }
+
+  /* help */
+  #help { position: absolute; inset: 0; z-index: 30; background: rgba(17,17,17,.96); display: none;
+          padding: 96px; box-sizing: border-box; cursor: default; }
+  body.help #help { display: block; }
+  #help h2 { font: 600 32px var(--sans); margin: 0 0 32px; }
+
+  @media (max-width: 700px), (max-height: 500px) {
+    #start, #help { padding: 24px; overflow: auto; }
+    #start .go { font-size: 16px; margin-bottom: 20px; }
+    .keys { font-size: 12px; gap: 4px 14px; }
+    #segs { height: 22px; gap: 1px; }
+    #segs i.scene-start { margin-left: 4px; }
+    #row button { padding: 8px 14px; min-height: 44px; }
+    #label { font-size: 13px; }
+  }
+  body.no-fs #b-full { display: none; }
+
+  /* rehearsal notes */
+  #notes { position: absolute; left: 0; right: 0; top: 0; display: none; padding: 12px 24px; z-index: 11;
+           background: var(--bg); border-bottom: 2px solid var(--rule); white-space: pre; }
+  #notes.on { display: block; }
+  #notes b { color: var(--g); font-weight: 600; }
+  #notes button { font: inherit; color: var(--bg); background: var(--alt); border: 0; padding: 2px 10px;
+                  cursor: pointer; margin-left: 12px; }
+</style>
+</head>
+<body>
+<video id="a" muted playsinline preload="auto"></video>
+<video id="b" muted playsinline preload="auto"></video>
+<div id="black"></div>
+
+<div id="start">
+  <h1>Degoogling</h1>
+  <div class="go" id="go">kliko ose shtyp çdo tast për të filluar</div>
+  <div class="keys" id="keys-start"></div>
+</div>
+
+<div id="bar">
+  <div id="segs"></div>
+  <div id="row">
+    <button id="b-prev" title="Mbrapa (←)">←</button>
+    <button id="b-next" title="Përpara (→ / hapësirë)">→</button>
+    <button id="b-replay" title="Përsërit (↑)">↻</button>
+    <span id="label"></span>
+    <span class="spacer"></span>
+    <button id="b-help" title="Ndihmë (?)">?</button>
+    <button id="b-full" title="Ekran i plotë (F)">⛶</button>
+  </div>
+</div>
+
+<div id="help"><h2>Kontrollet</h2><div class="keys" id="keys-help"></div></div>
+<div id="notes"></div>
+
+<script id="cues" type="application/json">{"_doc": "Beat order for the player. trigger = what you say as you press next (placeholders, edit freely). min_seconds is shown in rehearsal mode only. Each beat opens on the previous beat's last frame.", "beats": [{"id": "1.1", "atomic": false, "min_seconds": 4, "trigger": "Degoogling", "note": "Title", "scene": 1, "file": "beat_1-1.mp4", "source": "scenes/scene1.py::Beat1_1"}, {"id": "1.2", "atomic": true, "min_seconds": 8, "trigger": "të gjitha këto fillojnë me G", "note": "Fixed G cards, atomic", "scene": 1, "file": "beat_1-2.mp4", "source": "scenes/scene1.py::Beat1_2"}, {"id": "2.1", "atomic": false, "min_seconds": 5, "trigger": "është vetëm një kompani", "note": "Lone G into a cell", "scene": 2, "file": "beat_2-1.mp4", "source": "scenes/scene2.py::Beat2_1"}, {"id": "3.1", "atomic": false, "min_seconds": 8, "trigger": "dhe është shumë më e madhe", "note": "Hive pull back, counter", "scene": 3, "file": "beat_3-1.mp4", "source": "scenes/scene3_hive.py::Beat3_1"}, {"id": "3.2", "atomic": false, "min_seconds": 6, "trigger": "fillojmë me kërkimin", "note": "Search card", "scene": 3, "file": "beat_3-2.mp4", "source": "scenes/scene3_cards.py::Beat3_2"}, {"id": "3.3", "atomic": false, "min_seconds": 6, "trigger": "email-i yt", "note": "Gmail card", "scene": 3, "file": "beat_3-3.mp4", "source": "scenes/scene3_cards.py::Beat3_3"}, {"id": "3.4", "atomic": false, "min_seconds": 6, "trigger": "Maps e di ku jeton", "note": "Maps card", "scene": 3, "file": "beat_3-4.mp4", "source": "scenes/scene3_cards.py::Beat3_4"}, {"id": "3.5", "atomic": false, "min_seconds": 6, "trigger": "çfarë shikon", "note": "YouTube card", "scene": 3, "file": "beat_3-5.mp4", "source": "scenes/scene3_cards.py::Beat3_5"}, {"id": "3.6", "atomic": false, "min_seconds": 6, "trigger": "browser-i yt", "note": "Chrome card", "scene": 3, "file": "beat_3-6.mp4", "source": "scenes/scene3_cards.py::Beat3_6"}, {"id": "3.7", "atomic": false, "min_seconds": 6, "trigger": "vetë telefoni", "note": "Android card", "scene": 3, "file": "beat_3-7.mp4", "source": "scenes/scene3_cards.py::Beat3_7"}, {"id": "3.8", "atomic": false, "min_seconds": 6, "trigger": "fotot dhe skedarët", "note": "Photos and Drive card", "scene": 3, "file": "beat_3-8.mp4", "source": "scenes/scene3_cards.py::Beat3_8"}, {"id": "3.9", "atomic": false, "min_seconds": 6, "trigger": "dhe tani chatbot-i", "note": "Gemini card", "scene": 3, "file": "beat_3-9.mp4", "source": "scenes/scene3_cards.py::Beat3_9"}, {"id": "3.10", "atomic": false, "min_seconds": 12, "trigger": "por unë kam iPhone", "note": "Apple links", "scene": 3, "file": "beat_3-10.mp4", "source": "scenes/scene3_apple.py::Beat3_10"}, {"id": "4.1", "atomic": false, "min_seconds": 6, "trigger": "nuk kam asgjë për të fshehur", "note": "Objections and the wall", "scene": 4, "file": "beat_4-1.mp4", "source": "scenes/scene4.py::Beat4_1"}, {"id": "4.2", "atomic": false, "min_seconds": 4, "trigger": "nëse s'ke gjë për të fshehur…", "note": "Door: front door, header", "scene": 4, "file": "beat_4-2.mp4", "source": "scenes/scene4.py::Beat4_2"}, {"id": "4.3", "atomic": false, "min_seconds": 4, "trigger": "atëherë edhe këtë", "note": "Door: phone to a stranger", "scene": 4, "file": "beat_4-3.mp4", "source": "scenes/scene4.py::Beat4_3"}, {"id": "4.4", "atomic": false, "min_seconds": 5, "trigger": "apo këtë", "note": "WhatsApp out loud: door becomes embarrassed person", "scene": 4, "file": "beat_4-4.mp4", "source": "scenes/scene4.py::Beat4_4"}, {"id": "4.5", "atomic": false, "min_seconds": 6, "trigger": "së pari, profilizimi", "note": "Reason: profiling, 73% ads", "scene": 4, "file": "beat_4-5.mp4", "source": "scenes/scene4_reasons.py::Beat4_5"}, {"id": "4.6", "atomic": false, "min_seconds": 9, "trigger": "por a më dëgjon telefoni?", "note": "Mic myth: mic crossed out, data tags around a profile", "scene": 4, "file": "beat_4-6.mp4", "source": "scenes/scene4_reasons.py::Beat4_6"}, {"id": "4.7", "atomic": false, "min_seconds": 6, "trigger": "së dyti, leaks", "note": "Reason: leaks, Google+ 2018", "scene": 4, "file": "beat_4-7.mp4", "source": "scenes/scene4_reasons.py::Beat4_7"}, {"id": "4.8", "atomic": false, "min_seconds": 7, "trigger": "së treti, rregullat ndryshojnë", "note": "Reason: rule changes, 2012 and 2023", "scene": 4, "file": "beat_4-8.mp4", "source": "scenes/scene4_reasons.py::Beat4_8"}, {"id": "4.9", "atomic": false, "min_seconds": 8, "trigger": "dhe ti i pranove", "note": "Terms: 9 000 words, accepted in 1 second", "scene": 4, "file": "beat_4-9.mp4", "source": "scenes/scene4_reasons.py::Beat4_9"}, {"id": "4.10", "atomic": false, "min_seconds": 6, "trigger": "dhe problemi i sistemit", "note": "Reason: single point of failure", "scene": 4, "file": "beat_4-10.mp4", "source": "scenes/scene4_reasons.py::Beat4_10"}, {"id": "5.1", "atomic": false, "min_seconds": 6, "trigger": "çfarë mund të bësh", "note": "Hive fills with alternatives", "scene": 5, "file": "beat_5-1.mp4", "source": "scenes/scene5_6.py::Beat5_1"}, {"id": "5.2", "atomic": false, "min_seconds": 8, "trigger": "kërkim, email, browser, harta", "note": "Table rows 1-4", "scene": 5, "file": "beat_5-2.mp4", "source": "scenes/scene5_6.py::Beat5_2"}, {"id": "5.3", "atomic": false, "min_seconds": 8, "trigger": "skedarë, foto, video, telefon", "note": "Table rows 5-8", "scene": 5, "file": "beat_5-3.mp4", "source": "scenes/scene5_6.py::Beat5_3"}, {"id": "5.4", "atomic": false, "min_seconds": 7, "trigger": "fjalëkalime dhe kalendar", "note": "Table rows 9-11", "scene": 5, "file": "beat_5-4.mp4", "source": "scenes/scene5_6.py::Beat5_4"}, {"id": "5.5", "atomic": false, "min_seconds": 7, "trigger": "AI, përkthim, faqe interneti", "note": "Table rows 12-14", "scene": 5, "file": "beat_5-5.mp4", "source": "scenes/scene5_6.py::Beat5_5"}, {"id": "6.1", "atomic": false, "min_seconds": 6, "trigger": "nga ia nis", "note": "Start list", "scene": 6, "file": "beat_6-1.mp4", "source": "scenes/scene5_6.py::Beat6_1"}, {"id": "6.2", "atomic": false, "min_seconds": 13, "trigger": "faleminderit", "note": "Title again, googl leaves, credit", "scene": 6, "file": "beat_6-2.mp4", "source": "scenes/scene5_6.py::Beat6_2"}]}</script>
+<script>
+(() => {
+  "use strict";
+  const BEATS = JSON.parse(document.getElementById("cues").textContent).beats;
+  const CLIP_DIR = "beats/";
+  const STORE = "degoogling.rehearsal";
+  const IDLE_MS = 2200;
+  const SWIPE_PX = 50;
+  const $ = id => document.getElementById(id);
+  const vids = [$("a"), $("b")];
+  const notes = $("notes");
+  const body = document.body;
+
+  const KEYS = [
+    ["→  hapësirë  PageDown  klik", "përpara: përfundo animacionin, pastaj tjetra"],
+    ["←  PageUp  klik i djathtë", "mbrapa"],
+    ["↑", "përsërit pjesën"],
+    ["1 – 6", "shko te skena"],
+    ["Home", "nga fillimi"],
+    ["B  .", "ekran i zi"],
+    ["F", "ekran i plotë"],
+    ["N", "shënimet e provës"],
+    ["?  H", "ky ndihmës"],
+    ["rrëshqit majtas / djathtas", "në ekran me prekje"],
+  ];
+  for (const target of ["keys-start", "keys-help"]) {
+    const el = $(target);
+    for (const [k, v] of KEYS) {
+      el.append(Object.assign(document.createElement("kbd"), { textContent: k }),
+                Object.assign(document.createElement("span"), { textContent: v }));
+    }
+  }
+
+  let cur = 0, idx = 0, started = false;
+  let enteredAt = performance.now();
+  let timings = loadTimings();
+
+  function loadTimings() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { return {}; } }
+  function saveTimings() { try { localStorage.setItem(STORE, JSON.stringify(timings)); } catch (e) { /* blocked */ } }
+  function recordTime() {
+    if (!notes.classList.contains("on")) return;
+    const id = BEATS[idx].id;
+    (timings[id] = timings[id] || []).push(Math.round((performance.now() - enteredAt) / 100) / 10);
+    saveTimings();
+  }
+
+  const visible = () => vids[cur];
+  const hidden = () => vids[1 - cur];
+  const holding = v => v.ended || (v.duration && v.currentTime >= v.duration - 0.03);
+
+  function load(v, i) {
+    if (i < 0 || i >= BEATS.length || v.dataset.beat === String(i)) return;
+    v.dataset.beat = String(i);
+    v.src = CLIP_DIR + BEATS[i].file;
+    v.load();
+  }
+
+  function toEnd(v) {
+    const go = () => { v.pause(); v.currentTime = Math.max(0, v.duration - 0.02); };
+    if (v.readyState >= 1 && v.duration) go(); else v.addEventListener("loadedmetadata", go, { once: true });
+  }
+
+  // ---------- progress strip ----------
+  const segs = $("segs");
+  BEATS.forEach((b, i) => {
+    const s = document.createElement("i");
+    if (i > 0 && BEATS[i - 1].scene !== b.scene) s.classList.add("scene-start");
+    s.append(Object.assign(document.createElement("span"), { textContent: `${b.id}  ${b.note}` }));
+    s.addEventListener("click", e => { e.stopPropagation(); show(i, { atEnd: e.shiftKey }); });
+    segs.append(s);
+  });
+  function drawBar() {
+    [...segs.children].forEach((s, i) => { s.className = (s.className.includes("scene-start") ? "scene-start " : "") +
+      (i < idx ? "done" : i === idx ? "cur" : ""); });
+    const label = $("label");
+    label.textContent = "";
+    label.append(Object.assign(document.createElement("b"), { textContent: BEATS[idx].id }),
+                 document.createTextNode(`  ${idx + 1} / ${BEATS.length}`));
+  }
+
+  function show(i, { atEnd = false } = {}) {
+    recordTime();
+    idx = Math.max(0, Math.min(BEATS.length - 1, i));
+    const next = hidden();
+    load(next, idx);
+    next.classList.add("on");          // hard cut: clips are made to join seamlessly
+    visible().classList.remove("on");
+    visible().pause();
+    cur = 1 - cur;
+    if (atEnd) toEnd(next); else { next.currentTime = 0; next.play().catch(() => {}); }
+    enteredAt = performance.now();
+    load(hidden(), idx + 1);           // preload the following beat
+    try { history.replaceState(null, "", "#" + BEATS[idx].id); } catch (e) { /* file:// */ }
+    drawBar();
+    drawNotes();
+  }
+
+  function forward() {
+    const v = visible();
+    if (!holding(v)) { if (!BEATS[idx].atomic) toEnd(v); return; }   // atomic beats always play through
+    if (idx < BEATS.length - 1) show(idx + 1);
+  }
+  function back() { if (idx > 0) show(idx - 1, { atEnd: true }); }
+  function replay() { const v = visible(); v.currentTime = 0; v.play().catch(() => {}); enteredAt = performance.now(); }
+  function jumpScene(n) { const i = BEATS.findIndex(b => b.scene === n); if (i >= 0) show(i); }
+  function fullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(() => {});
+  }
+  const toggle = c => body.classList.toggle(c);
+
+  // ---------- rehearsal notes ----------
+  function drawNotes() {
+    if (!notes.classList.contains("on")) return;
+    const b = BEATS[idx];
+    const t = ((performance.now() - enteredAt) / 1000).toFixed(1);
+    const past = (timings[b.id] || []).slice(-3).join(", ");
+    notes.textContent = "";
+    notes.append(Object.assign(document.createElement("b"), { textContent: b.id }),
+      document.createTextNode(`  ${idx + 1}/${BEATS.length}  ${b.note}\nthuaj: "${b.trigger}"   ` +
+        `${t}s / min ${b.min_seconds}s   herët e kaluara: ${past || "-"}`));
+    const btn = Object.assign(document.createElement("button"), { textContent: "eksporto kohët" });
+    btn.onclick = e => { e.stopPropagation(); exportTimings(); };
+    notes.append(btn);
+  }
+  setInterval(drawNotes, 250);
+  function exportTimings() {
+    const summary = BEATS.map(b => {
+      const t = timings[b.id] || [];
+      const avg = t.length ? Math.round(t.reduce((a, c) => a + c, 0) / t.length * 10) / 10 : null;
+      return { id: b.id, trigger: b.trigger, runs: t, average_seconds: avg };
+    });
+    const blob = new Blob([JSON.stringify(summary, null, 1)], { type: "application/json" });
+    Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "rehearsal-timings.json" }).click();
+  }
+
+  // ---------- start ----------
+  const resumeAt = BEATS.findIndex(b => "#" + b.id === decodeURIComponent(location.hash));
+  if (resumeAt > 0) $("go").innerHTML = "kliko për të vazhduar nga <b></b>";
+  if (resumeAt > 0) $("go").querySelector("b").textContent = BEATS[resumeAt].id;
+  function begin() {
+    if (started) return;
+    started = true;
+    $("start").remove();
+    if (resumeAt > 0) show(resumeAt, { atEnd: true }); else show(0);
+  }
+
+  // ---------- input ----------
+  document.addEventListener("keydown", e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if (body.classList.contains("help") && (k === "Escape" || k === "?" || k === "h" || k === "H")) { toggle("help"); e.preventDefault(); return; }
+    if (!started) { if (k === "f" || k === "F") fullscreen(); else begin(); e.preventDefault(); return; }
+    if (["ArrowRight", " ", "PageDown", "Enter"].includes(k)) forward();
+    else if (["ArrowLeft", "PageUp", "Backspace"].includes(k)) back();
+    else if (k === "ArrowUp") replay();
+    else if (k === "Home") show(0);
+    else if (k === "End") show(BEATS.length - 1, { atEnd: true });
+    else if (/^[1-6]$/.test(k)) jumpScene(Number(k));
+    else if (k === "b" || k === "B" || k === ".") toggle("blackout");
+    else if (k === "n" || k === "N") { notes.classList.toggle("on"); drawNotes(); }
+    else if (k === "f" || k === "F") fullscreen();
+    else if (k === "?" || k === "h" || k === "H") toggle("help");
+    else if (k === "Escape") body.classList.remove("blackout");
+    else return;
+    e.preventDefault();
+  });
+
+  const onUi = e => e.target instanceof Element && !!e.target.closest("#bar, #notes, #help");
+  document.addEventListener("click", e => {
+    if (!started) { begin(); return; }
+    if (body.classList.contains("help")) { toggle("help"); return; }
+    if (onUi(e)) return;
+    if (body.classList.contains("blackout")) { toggle("blackout"); return; }
+    forward();
+  });
+  document.addEventListener("contextmenu", e => { if (started && !onUi(e)) { e.preventDefault(); back(); } });
+  $("b-prev").onclick = e => { e.stopPropagation(); back(); };
+  $("b-next").onclick = e => { e.stopPropagation(); forward(); };
+  $("b-replay").onclick = e => { e.stopPropagation(); replay(); };
+  $("b-help").onclick = e => { e.stopPropagation(); toggle("help"); };
+  $("b-full").onclick = e => { e.stopPropagation(); fullscreen(); };
+
+  // swipe on touch screens (a tap is a click, handled above)
+  let touch = null;
+  document.addEventListener("touchstart", e => { touch = e.touches[0]; }, { passive: true });
+  document.addEventListener("touchend", e => {
+    if (!touch || !started || onUi(e)) return;
+    const dx = e.changedTouches[0].clientX - touch.clientX;
+    if (Math.abs(dx) > SWIPE_PX) { e.preventDefault(); dx < 0 ? forward() : back(); }
+    touch = null;
+  });
+
+  // control bar and cursor show on mouse movement, hide when idle
+  let idleTimer = 0;
+  function wake() {
+    body.classList.add("show-bar");
+    body.classList.remove("idle");
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => { body.classList.remove("show-bar"); body.classList.add("idle"); }, IDLE_MS);
+  }
+  document.addEventListener("mousemove", () => { if (started) wake(); });
+  document.addEventListener("touchstart", () => { if (started) wake(); }, { passive: true });
+  // iPhone Safari has no page fullscreen: hide the button there instead of showing a dead control
+  if (!document.documentElement.requestFullscreen) body.classList.add("no-fs");
+
+  load(vids[1], resumeAt > 0 ? resumeAt : 0);   // warm the first clip before the first key
+})();
+</script>
+</body>
+</html>
