@@ -2,6 +2,7 @@
 <html lang="sq">
 <head>
 <meta charset="utf-8">
+<meta name="clips" content="beats/">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Degoogling</title>
 <style>
@@ -29,14 +30,14 @@
   body.idle { cursor: none; }
   button { all: unset; cursor: pointer; }
 
-  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  video { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
   video.front { z-index: 2; }
   video.back { z-index: 1; }
-  #black { position: absolute; inset: 0; background: #000; z-index: 6; display: none; }
+  #black { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #000; z-index: 6; display: none; }
   body.blackout #black { display: block; }
 
   /* ---------- start ---------- */
-  #start { position: absolute; inset: 0; z-index: 20; background: var(--bg); cursor: pointer; }
+  #start { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 20; background: var(--bg); cursor: pointer; }
   #start .title { position: absolute; left: var(--m); top: calc(50% - var(--u) * 70);
                   font: 600 max(44px, calc(var(--u) * 200))/1 var(--sans); letter-spacing: -0.01em; }
   #start .foot { position: absolute; left: var(--m); right: var(--m); bottom: var(--m);
@@ -73,7 +74,7 @@
   body.no-fs #b-full { display: none; }
 
   /* ---------- help ---------- */
-  #help { position: absolute; inset: 0; z-index: 30; background: var(--bg); display: none; overflow: auto;
+  #help { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 30; background: var(--bg); display: none; overflow: auto;
           padding: var(--m); cursor: default; }
   body.help #help { display: block; }
   #help h2 { font: 600 max(28px, calc(var(--u) * 72))/1.1 var(--sans); margin: 0 0 max(20px, calc(var(--u) * 48)); }
@@ -138,7 +139,7 @@
 (() => {
   "use strict";
   const BEATS = JSON.parse(document.getElementById("cues").textContent).beats;
-  const CLIP_DIR = "beats/";
+  const CLIP_DIR = document.querySelector('meta[name="clips"]').content;
   const STORE = "degoogling.rehearsal";
   const IDLE_MS = 2000;          // control strip hides after this long without movement
   const SWIPE_PX = 50;
@@ -447,9 +448,65 @@
   document.addEventListener("mousemove", () => { if (started) wake(); });
 
   setClip(back, resumeAt > 0 ? resumeAt : 0);    // warm the first clip right away
+  window.__playerOk = true;
   preloadAll().then(() => {                       // then switch the waiting clip to its in-memory copy
     if (!started) setClip(back, resumeAt > 0 ? resumeAt : 0);
   });
+})();
+</script>
+
+<script>
+/* Backup player for very old browsers (Internet Explorer 11, old Chrome/Edge).
+   Plain ES5 on purpose. Runs only if the main player above could not start. */
+(function () {
+  if (window.__playerOk) return;
+  var BEATS = JSON.parse(document.getElementById("cues").textContent).beats;
+  var dir = document.getElementsByName("clips")[0].getAttribute("content");
+  var v = document.getElementById("a");
+  var idx = -1, started = false;
+  function hide(id) { var el = document.getElementById(id); if (el) el.style.display = "none"; }
+  hide("b"); hide("bar"); hide("help"); hide("notes"); hide("black");
+  var html = document.documentElement, body = document.body;
+  html.style.background = body.style.background = "#000"; body.style.margin = "0"; body.style.overflow = "hidden";
+  v.style.position = "absolute"; v.style.left = v.style.top = "0"; v.style.width = v.style.height = "100%";
+  var start = document.getElementById("start");
+  start.innerHTML = '<div style="position:absolute;left:6%;top:42%;font:600 64px Arial,sans-serif;color:#E8E6E1">Degoogling</div>' +
+    '<div style="position:absolute;left:6%;bottom:8%;font:20px Arial,sans-serif;color:#E8E6E1">kliko ose shtyp një tast për të filluar</div>';
+  start.style.background = "#111";
+  function atEnd() { return v.ended || (v.duration > 0 && v.currentTime >= v.duration - 0.05); }
+  function load(i, fromEnd) {
+    if (i < 0 || i >= BEATS.length) return;
+    idx = i;
+    v.src = dir + BEATS[i].file;
+    if (fromEnd) {
+      var seekEnd = function () { v.removeEventListener("loadedmetadata", seekEnd); v.currentTime = Math.max(0, v.duration - 0.02); };
+      v.addEventListener("loadedmetadata", seekEnd);
+      v.load();
+    } else {
+      v.load();
+      v.play();
+    }
+  }
+  function forward() {
+    if (!started) { started = true; start.style.display = "none"; load(0, false); return; }
+    if (!atEnd()) { v.pause(); v.currentTime = Math.max(0, v.duration - 0.02); return; }
+    load(idx + 1, false);
+  }
+  function back() { if (started) load(idx - 1, true); }
+  function full() {
+    var el = document.documentElement;
+    var fn = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+    if (fn) fn.call(el);
+  }
+  document.addEventListener("keydown", function (e) {
+    var k = e.key || "", c = e.keyCode;
+    if (c === 39 || c === 32 || c === 34 || c === 13 || c === 40) { e.preventDefault(); forward(); }
+    else if (c === 37 || c === 33 || c === 8) { e.preventDefault(); back(); }
+    else if (c === 38) { v.currentTime = 0; v.play(); }
+    else if (c === 70 || k === "f") { full(); }
+  });
+  document.addEventListener("click", forward);
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); back(); });
 })();
 </script>
 </body>
